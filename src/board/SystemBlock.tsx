@@ -23,27 +23,39 @@ export default function SystemBlock({
   onDragStart,
 }: Props) {
   const updateSystemRow = useBoardStore((s) => s.updateSystemRow);
-  const addSystemRow = useBoardStore((s) => s.addSystemRow);
-  const removeSystemRow = useBoardStore((s) => s.removeSystemRow);
   const setEditing = useBoardStore((s) => s.setEditing);
 
-  const [localRows, setLocalRows] = useState(obj.rows);
-  const firstInput = useRef<HTMLInputElement>(null);
+  const [localRows, setLocalRows] = useState<string[]>(obj.rows);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const finishing = useRef(false);
+  const focusIndex = useRef(0);
 
+  // Enter edit mode
   useEffect(() => {
     if (editing) {
       setLocalRows([...obj.rows]);
-      setTimeout(() => firstInput.current?.focus(), 20);
+      finishing.current = false;
+      focusIndex.current = 0;
+      requestAnimationFrame(() => {
+        inputRefs.current[0]?.focus();
+      });
     }
   }, [editing]);
 
-  const finish = () => {
+  // Sync from outside when not editing
+  useEffect(() => {
+    if (!editing) setLocalRows([...obj.rows]);
+  }, [obj.rows, editing]);
+
+  const commitAndFinish = () => {
+    if (finishing.current) return;
+    finishing.current = true;
     localRows.forEach((r, i) => updateSystemRow(obj.id, i, r));
+    // Also handle added/removed rows properly via full replace
+    useBoardStore.getState().updateObject(obj.id, { rows: localRows });
     setEditing(null);
   };
-
-  const brace = obj.type === "system" ? "{" : "[";
-  const braceClose = obj.type === "system" ? "}" : "]";
 
   const renderRow = (raw: string) => {
     try {
@@ -58,8 +70,11 @@ export default function SystemBlock({
     }
   };
 
+  const brace = obj.type === "system" ? "{" : "[";
+
   return (
     <div
+      ref={containerRef}
       className={`board-object system-block ${selected ? "selected" : ""} ${editing ? "editing" : ""}`}
       style={{
         left: obj.x,
@@ -74,44 +89,98 @@ export default function SystemBlock({
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        e.preventDefault();
         onStartEdit();
       }}
     >
+      {/* Only LEFT brace */}
       <div className="system-brace">{brace}</div>
+
       <div className="system-rows">
         {editing
           ? localRows.map((row, i) => (
               <div className="system-row edit" key={i}>
                 <input
-                  ref={i === 0 ? firstInput : undefined}
+                  ref={(el) => {
+                    inputRefs.current[i] = el;
+                  }}
                   value={row}
                   onChange={(e) => {
                     const next = [...localRows];
                     next[i] = e.target.value;
                     setLocalRows(next);
                   }}
+                  onMouseDown={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     e.stopPropagation();
+
                     if (e.key === "Enter") {
                       e.preventDefault();
+                      // Insert new row AFTER current
                       const next = [...localRows];
                       next.splice(i + 1, 0, "");
                       setLocalRows(next);
-                      // focus will be lost; user can click
+                      focusIndex.current = i + 1;
+                      // Focus next input after React re-render
+                      setTimeout(() => {
+                        inputRefs.current[i + 1]?.focus();
+                      }, 30);
+                      return;
                     }
+
                     if (e.key === "Backspace" && row === "" && localRows.length > 1) {
                       e.preventDefault();
-                      setLocalRows(localRows.filter((_, idx) => idx !== i));
+                      const next = localRows.filter((_, idx) => idx !== i);
+                      setLocalRows(next);
+                      const newFocus = Math.max(0, i - 1);
+                      focusIndex.current = newFocus;
+                      setTimeout(() => {
+                        inputRefs.current[newFocus]?.focus();
+                      }, 30);
+                      return;
                     }
-                    if (e.key === "Escape") finish();
+
+                    if (e.key === "ArrowUp" && i > 0) {
+                      e.preventDefault();
+                      inputRefs.current[i - 1]?.focus();
+                    }
+                    if (e.key === "ArrowDown" && i < localRows.length - 1) {
+                      e.preventDefault();
+                      inputRefs.current[i + 1]?.focus();
+                    }
+
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      commitAndFinish();
+                    }
                   }}
-                  placeholder="уравнение"
+                  onBlur={(e) => {
+                    const related = e.relatedTarget as Node | null;
+                    // Stay in edit mode if focus moves to another input inside the block
+                    if (containerRef.current?.contains(related)) return;
+                    setTimeout(() => {
+                      if (
+                        !finishing.current &&
+                        !containerRef.current?.contains(document.activeElement)
+                      ) {
+                        commitAndFinish();
+                      }
+                    }, 150);
+                  }}
+                  placeholder="уравнение / условие"
                 />
                 {localRows.length > 1 && (
                   <button
                     className="row-remove"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setLocalRows(localRows.filter((_, idx) => idx !== i))}
+                    tabIndex={-1}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onClick={() => {
+                      const next = localRows.filter((_, idx) => idx !== i);
+                      setLocalRows(next);
+                    }}
                     title="Удалить строку"
                   >
                     ×
@@ -126,21 +195,37 @@ export default function SystemBlock({
                 dangerouslySetInnerHTML={{ __html: renderRow(row) }}
               />
             ))}
+
         {editing && (
           <div className="system-actions">
             <button
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setLocalRows([...localRows, ""])}
+              tabIndex={-1}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={() => {
+                setLocalRows([...localRows, ""]);
+                setTimeout(() => {
+                  inputRefs.current[localRows.length]?.focus();
+                }, 30);
+              }}
             >
               + строка
             </button>
-            <button onMouseDown={(e) => e.preventDefault()} onClick={finish}>
-              Готово
+            <button
+              tabIndex={-1}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={commitAndFinish}
+            >
+              Готово ✓
             </button>
           </div>
         )}
       </div>
-      <div className="system-brace close">{braceClose}</div>
     </div>
   );
 }

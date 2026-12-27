@@ -58,10 +58,14 @@ button { cursor: pointer; }
 }
 
 /* Text block */
+.text-block {
+  min-width: 120px;
+}
 .text-block .text-render {
   white-space: pre-wrap;
   line-height: 1.45;
   min-height: 1.2em;
+  pointer-events: none;
 }
 .text-block .placeholder {
   opacity: 0.45;
@@ -69,52 +73,68 @@ button { cursor: pointer; }
   font-size: 0.9em;
 }
 .text-edit {
-  background: rgba(0,0,0,0.25);
+  background: rgba(0,0,0,0.28);
   border: 1px solid #6fa87c;
   border-radius: 4px;
   color: inherit;
-  padding: 4px 6px;
-  min-width: 180px;
+  padding: 6px 8px;
   width: 100%;
+  min-height: 48px;
   resize: both;
   outline: none;
-  font-family: "Cambria Math", "Times New Roman", serif;
-  line-height: 1.4;
+  font-family: "Cambria Math", "Times New Roman", "Segoe UI", serif;
+  line-height: 1.45;
+  overflow: auto;
 }
 .board-light .text-edit {
-  background: rgba(255,255,255,0.85);
+  background: rgba(255,255,255,0.92);
   border-color: #5a9e6c;
+  color: #1a242c;
 }
 
-/* System / Union */
+/* Resize handle for text blocks */
+.resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #7ecf92 50%);
+  border-radius: 0 0 5px 0;
+  opacity: 0.85;
+}
+.resize-handle:hover {
+  opacity: 1;
+}
+
+/* System / Union — brace ONLY on the left */
 .system-block {
   display: flex;
   align-items: stretch;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
 }
 .system-brace {
-  font-size: 2.4em;
+  font-size: 2.6em;
   line-height: 1;
   font-family: "Cambria Math", "Times New Roman", serif;
-  opacity: 0.9;
+  opacity: 0.92;
   user-select: none;
   display: flex;
   align-items: center;
-}
-.system-brace.close {
-  /* visual balance */
+  padding-right: 2px;
 }
 .system-rows {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  min-width: 120px;
+  gap: 5px;
+  min-width: 140px;
 }
 .system-row {
-  line-height: 1.5;
-  min-height: 1.3em;
+  line-height: 1.55;
+  min-height: 1.35em;
   padding: 1px 0;
 }
 .system-row.edit {
@@ -123,16 +143,23 @@ button { cursor: pointer; }
   gap: 4px;
 }
 .system-row.edit input {
-  background: rgba(0,0,0,0.22);
+  background: rgba(0,0,0,0.25);
   border: 1px solid #5a8f6a;
-  border-radius: 3px;
+  border-radius: 4px;
   color: inherit;
-  padding: 3px 6px;
-  min-width: 140px;
+  padding: 5px 8px;
+  min-width: 160px;
+  width: 100%;
   outline: none;
+  font-family: "Cambria Math", "Times New Roman", "Segoe UI", serif;
+}
+.system-row.edit input:focus {
+  border-color: #8fd4a0;
+  box-shadow: 0 0 0 2px rgba(143, 212, 160, 0.25);
 }
 .board-light .system-row.edit input {
-  background: rgba(255,255,255,0.9);
+  background: rgba(255,255,255,0.92);
+  color: #1a242c;
 }
 .row-remove {
   background: transparent;
@@ -142,19 +169,20 @@ button { cursor: pointer; }
   padding: 0 4px;
   line-height: 1;
   opacity: 0.7;
+  flex-shrink: 0;
 }
 .row-remove:hover { opacity: 1; }
 .system-actions {
   display: flex;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 .system-actions button {
   background: #3d5c48;
   border: 1px solid #6fa87c;
   color: #e8ffe9;
   border-radius: 4px;
-  padding: 3px 8px;
+  padding: 4px 10px;
   font-size: 11px;
 }
 .system-actions button:hover { background: #4a6e56; }

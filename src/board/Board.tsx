@@ -33,7 +33,14 @@ export default function Board() {
   // Keyboard
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space") setSpaceDown(true);
+      // Don't intercept when typing in inputs
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+      if (e.code === "Space") {
+        setSpaceDown(true);
+        e.preventDefault();
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedId && !editingId) {
         e.preventDefault();
         removeSelected();
@@ -43,7 +50,7 @@ export default function Board() {
         select(null);
       }
       // Tool shortcuts
-      if (!editingId && !e.ctrlKey && !e.metaKey) {
+      if (!editingId && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.key === "v" || e.key === "V") useBoardStore.getState().setTool("select");
         if (e.key === "t" || e.key === "T") useBoardStore.getState().setTool("text");
         if (e.key === "s" || e.key === "S") useBoardStore.getState().setTool("system");
@@ -83,19 +90,21 @@ export default function Board() {
     setCamera({ zoom, x: px - worldX * zoom, y: py - worldY * zoom });
   };
 
-  const startPan = (e: React.MouseEvent) => {
-    if (e.button !== 1 && !(e.button === 0 && spaceDown)) return;
-    e.preventDefault();
-    pan.current = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y };
-  };
-
   const onMouseDown = (e: React.MouseEvent) => {
     // Pan takes priority
     if (e.button === 1 || (e.button === 0 && spaceDown)) {
-      startPan(e);
+      e.preventDefault();
+      pan.current = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y };
       return;
     }
     if (e.button !== 0) return;
+
+    // If currently editing — don't create new objects / deselect on background click
+    // (blur handler of the input will finish editing)
+    if (editingId) {
+      // Click on empty space will cause blur → finish
+      return;
+    }
 
     const world = screenToWorld(e.clientX, e.clientY);
 
@@ -127,7 +136,7 @@ export default function Board() {
       });
       return;
     }
-    if (drag.current) {
+    if (drag.current && !editingId) {
       const dx = (e.clientX - drag.current.startX) / camera.zoom;
       const dy = (e.clientY - drag.current.startY) / camera.zoom;
       moveObject(drag.current.id, drag.current.origX + dx, drag.current.origY + dy);
