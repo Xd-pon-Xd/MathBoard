@@ -62,10 +62,16 @@ button { cursor: pointer; }
   min-width: 120px;
 }
 .text-block .text-render {
-  white-space: pre-wrap;
   line-height: 1.45;
   min-height: 1.2em;
   pointer-events: none;
+}
+.text-block .text-render .katex-line {
+  min-height: 1.35em;
+  white-space: pre-wrap;
+}
+.text-block .text-render .katex-empty-line {
+  min-height: 0.85em;
 }
 .text-block .placeholder {
   opacity: 0.45;
@@ -73,26 +79,34 @@ button { cursor: pointer; }
   font-size: 0.9em;
 }
 .text-edit {
-  background: rgba(0,0,0,0.28);
+  background: rgba(0,0,0,0.32);
   border: 1px solid #6fa87c;
-  border-radius: 4px;
+  border-radius: 5px;
   color: inherit;
-  padding: 6px 8px;
+  padding: 8px 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   resize: both;
   outline: none;
-  font-family: "Cambria Math", "Times New Roman", "Segoe UI", serif;
-  line-height: 1.45;
+  /* Monospace-ish so spaces are obvious while typing */
+  font-family: "Cascadia Code", "Consolas", "Cambria Math", "Times New Roman", monospace;
+  line-height: 1.5;
   overflow: auto;
+  white-space: pre-wrap;
+  tab-size: 4;
 }
 .board-light .text-edit {
-  background: rgba(255,255,255,0.92);
+  background: rgba(255,255,255,0.95);
   border-color: #5a9e6c;
   color: #1a242c;
 }
+.text-edit::placeholder {
+  opacity: 0.4;
+  font-size: 0.85em;
+  white-space: pre-line;
+}
 
-/* Resize handle for text blocks */
+/* Resize handle */
 .resize-handle {
   position: absolute;
   right: 0;
@@ -104,37 +118,40 @@ button { cursor: pointer; }
   border-radius: 0 0 5px 0;
   opacity: 0.85;
 }
-.resize-handle:hover {
-  opacity: 1;
-}
+.resize-handle:hover { opacity: 1; }
 
-/* System / Union — brace ONLY on the left */
+/* System / Union — stretchy left brace only */
 .system-block {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: 6px 12px 6px 8px;
+  align-items: center; /* brace vertically centered against rows */
+  gap: 6px;
+  padding: 6px 12px 6px 6px;
 }
 .system-brace {
-  font-size: 2.6em;
+  font-family: "Cambria Math", "Times New Roman", "DejaVu Serif", serif;
+  font-weight: 300;
   line-height: 1;
-  font-family: "Cambria Math", "Times New Roman", serif;
-  opacity: 0.92;
+  opacity: 0.95;
   user-select: none;
   display: flex;
   align-items: center;
-  padding-right: 2px;
+  justify-content: center;
+  transform-origin: center center;
+  /* Prevent the scaled brace from shifting layout too much */
+  width: 0.55em;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 .system-rows {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 140px;
 }
 .system-row {
   line-height: 1.55;
-  min-height: 1.35em;
+  min-height: 1.4em;
   padding: 1px 0;
 }
 .system-row.edit {
@@ -143,22 +160,23 @@ button { cursor: pointer; }
   gap: 4px;
 }
 .system-row.edit input {
-  background: rgba(0,0,0,0.25);
+  background: rgba(0,0,0,0.28);
   border: 1px solid #5a8f6a;
   border-radius: 4px;
   color: inherit;
-  padding: 5px 8px;
+  padding: 6px 8px;
   min-width: 160px;
   width: 100%;
   outline: none;
-  font-family: "Cambria Math", "Times New Roman", "Segoe UI", serif;
+  font-family: "Cascadia Code", "Consolas", "Cambria Math", "Times New Roman", monospace;
+  white-space: pre;
 }
 .system-row.edit input:focus {
   border-color: #8fd4a0;
   box-shadow: 0 0 0 2px rgba(143, 212, 160, 0.25);
 }
 .board-light .system-row.edit input {
-  background: rgba(255,255,255,0.92);
+  background: rgba(255,255,255,0.95);
   color: #1a242c;
 }
 .row-remove {
@@ -205,6 +223,8 @@ button { cursor: pointer; }
   font-size: 12px;
   line-height: 1.4;
   outline: none;
+  white-space: pre-wrap;
+  font-family: "Cascadia Code", "Consolas", monospace;
 }
 .insp-textarea:focus { border-color: #6fa87c; }
 .insp-value { font-size: 11px; color: #aab8af; }
@@ -237,6 +257,7 @@ button { cursor: pointer; }
   padding: 4px 6px;
   font-size: 12px;
   outline: none;
+  font-family: "Cascadia Code", "Consolas", monospace;
 }
 .insp-row input:focus { border-color: #6fa87c; }
 .insp-remove {

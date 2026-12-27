@@ -22,28 +22,23 @@ export default function SystemBlock({
   onStartEdit,
   onDragStart,
 }: Props) {
-  const updateSystemRow = useBoardStore((s) => s.updateSystemRow);
   const setEditing = useBoardStore((s) => s.setEditing);
 
   const [localRows, setLocalRows] = useState<string[]>(obj.rows);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const finishing = useRef(false);
-  const focusIndex = useRef(0);
 
-  // Enter edit mode
   useEffect(() => {
     if (editing) {
       setLocalRows([...obj.rows]);
       finishing.current = false;
-      focusIndex.current = 0;
       requestAnimationFrame(() => {
         inputRefs.current[0]?.focus();
       });
     }
   }, [editing]);
 
-  // Sync from outside when not editing
   useEffect(() => {
     if (!editing) setLocalRows([...obj.rows]);
   }, [obj.rows, editing]);
@@ -51,9 +46,11 @@ export default function SystemBlock({
   const commitAndFinish = () => {
     if (finishing.current) return;
     finishing.current = true;
-    localRows.forEach((r, i) => updateSystemRow(obj.id, i, r));
-    // Also handle added/removed rows properly via full replace
-    useBoardStore.getState().updateObject(obj.id, { rows: localRows });
+    let rows = [...localRows];
+    while (rows.length > 1 && rows[rows.length - 1].trim() === "") {
+      rows.pop();
+    }
+    useBoardStore.getState().updateObject(obj.id, { rows });
     setEditing(null);
   };
 
@@ -70,7 +67,9 @@ export default function SystemBlock({
     }
   };
 
-  const brace = obj.type === "system" ? "{" : "[";
+  const rowCount = editing ? localRows.length : obj.rows.length;
+  // Scale brace so it visually covers all rows
+  const braceScale = Math.max(1, rowCount * 0.72);
 
   return (
     <div
@@ -93,8 +92,17 @@ export default function SystemBlock({
         onStartEdit();
       }}
     >
-      {/* Only LEFT brace */}
-      <div className="system-brace">{brace}</div>
+      {/* Stretchy left brace */}
+      <div
+        className="system-brace"
+        style={{
+          transform: `scaleY(${braceScale})`,
+          fontSize: `${1.15 * Math.min(rowCount, 6)}em`,
+        }}
+        aria-hidden
+      >
+        {obj.type === "system" ? "{" : "["}
+      </div>
 
       <div className="system-rows">
         {editing
@@ -116,15 +124,24 @@ export default function SystemBlock({
 
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      // Insert new row AFTER current
-                      const next = [...localRows];
-                      next.splice(i + 1, 0, "");
-                      setLocalRows(next);
-                      focusIndex.current = i + 1;
-                      // Focus next input after React re-render
-                      setTimeout(() => {
+                      const current = localRows[i];
+
+                      if (current.trim() === "") {
+                        if (i < localRows.length - 1) {
+                          inputRefs.current[i + 1]?.focus();
+                        }
+                        return;
+                      }
+
+                      if (i === localRows.length - 1) {
+                        const next = [...localRows, ""];
+                        setLocalRows(next);
+                        setTimeout(() => {
+                          inputRefs.current[i + 1]?.focus();
+                        }, 30);
+                      } else {
                         inputRefs.current[i + 1]?.focus();
-                      }, 30);
+                      }
                       return;
                     }
 
@@ -133,7 +150,6 @@ export default function SystemBlock({
                       const next = localRows.filter((_, idx) => idx !== i);
                       setLocalRows(next);
                       const newFocus = Math.max(0, i - 1);
-                      focusIndex.current = newFocus;
                       setTimeout(() => {
                         inputRefs.current[newFocus]?.focus();
                       }, 30);
@@ -156,7 +172,6 @@ export default function SystemBlock({
                   }}
                   onBlur={(e) => {
                     const related = e.relatedTarget as Node | null;
-                    // Stay in edit mode if focus moves to another input inside the block
                     if (containerRef.current?.contains(related)) return;
                     setTimeout(() => {
                       if (
@@ -168,6 +183,7 @@ export default function SystemBlock({
                     }, 150);
                   }}
                   placeholder="уравнение / условие"
+                  spellCheck={false}
                 />
                 {localRows.length > 1 && (
                   <button
@@ -178,8 +194,7 @@ export default function SystemBlock({
                       e.stopPropagation();
                     }}
                     onClick={() => {
-                      const next = localRows.filter((_, idx) => idx !== i);
-                      setLocalRows(next);
+                      setLocalRows(localRows.filter((_, idx) => idx !== i));
                     }}
                     title="Удалить строку"
                   >
@@ -205,10 +220,14 @@ export default function SystemBlock({
                 e.stopPropagation();
               }}
               onClick={() => {
-                setLocalRows([...localRows, ""]);
-                setTimeout(() => {
-                  inputRefs.current[localRows.length]?.focus();
-                }, 30);
+                if (localRows[localRows.length - 1]?.trim() !== "") {
+                  setLocalRows([...localRows, ""]);
+                  setTimeout(() => {
+                    inputRefs.current[localRows.length]?.focus();
+                  }, 30);
+                } else {
+                  inputRefs.current[localRows.length - 1]?.focus();
+                }
               }}
             >
               + строка

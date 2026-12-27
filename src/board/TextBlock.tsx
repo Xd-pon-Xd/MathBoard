@@ -14,6 +14,33 @@ interface Props {
   onDragStart: (e: React.MouseEvent) => void;
 }
 
+function renderLines(raw: string): string {
+  if (!raw.trim()) {
+    return `<span class="placeholder">Текст / формула</span>`;
+  }
+  return raw
+    .split("\n")
+    .map((line) => {
+      if (line === "") {
+        return `<div class="katex-line katex-empty-line">&nbsp;</div>`;
+      }
+      try {
+        const html = katex.renderToString(toKatex(line), {
+          throwOnError: false,
+          displayMode: false,
+          output: "html",
+        });
+        return `<div class="katex-line">${html}</div>`;
+      } catch {
+        return `<div class="katex-line">${line
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")}</div>`;
+      }
+    })
+    .join("");
+}
+
 export default function TextBlock({
   obj,
   selected,
@@ -25,54 +52,49 @@ export default function TextBlock({
   const updateTextRaw = useBoardStore((s) => s.updateTextRaw);
   const updateObject = useBoardStore((s) => s.updateObject);
   const setEditing = useBoardStore((s) => s.setEditing);
+  const addText = useBoardStore((s) => s.addText);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [local, setLocal] = useState(obj.raw);
   const finishing = useRef(false);
 
-  // Sync when entering edit mode
   useEffect(() => {
     if (editing) {
       setLocal(obj.raw);
       finishing.current = false;
-      // Focus after render
       requestAnimationFrame(() => {
         const el = textareaRef.current;
         if (el) {
           el.focus();
-          // Place cursor at end
           el.selectionStart = el.selectionEnd = el.value.length;
         }
       });
     }
   }, [editing]);
 
-  // Keep local in sync if obj.raw changes from outside (Inspector)
   useEffect(() => {
     if (!editing) setLocal(obj.raw);
   }, [obj.raw, editing]);
 
-  const finish = () => {
+  const finish = (createNext = false) => {
     if (finishing.current) return;
     finishing.current = true;
-    updateTextRaw(obj.id, local);
-    setEditing(null);
+
+    const value = local.replace(/\n+$/, "");
+    updateTextRaw(obj.id, value);
+
+    if (createNext) {
+      const gap = obj.fontSize * 1.6 + 12;
+      const newId = addText(obj.x, obj.y + gap);
+      setTimeout(() => {
+        useBoardStore.getState().setEditing(newId);
+      }, 0);
+    } else {
+      setEditing(null);
+    }
   };
 
-  const html = (() => {
-    try {
-      if (!obj.raw.trim()) {
-        return `<span class="placeholder">Текст / формула</span>`;
-      }
-      return katex.renderToString(toKatex(obj.raw), {
-        throwOnError: false,
-        displayMode: false,
-        output: "html",
-      });
-    } catch {
-      return obj.raw;
-    }
-  })();
+  const lineCount = Math.max(1, local.replace(/\n+$/, "").split("\n").length);
 
   return (
     <div
@@ -88,10 +110,7 @@ export default function TextBlock({
       onMouseDown={(e) => {
         e.stopPropagation();
         onSelect(e);
-        // Only start drag if not editing
-        if (!editing && e.button === 0) {
-          onDragStart(e);
-        }
+        if (!editing && e.button === 0) onDragStart(e);
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
@@ -105,44 +124,40 @@ export default function TextBlock({
           className="text-edit"
           value={local}
           onChange={(e) => setLocal(e.target.value)}
-          onMouseDown={(e) => {
-            // Prevent board from receiving the event and cancelling edit
-            e.stopPropagation();
-          }}
+          onMouseDown={(e) => e.stopPropagation()}
           onBlur={(e) => {
-            // Only finish if focus left the whole object, not just moved inside
             const related = e.relatedTarget as Node | null;
             if (containerRef.current?.contains(related)) return;
-            // Small delay to allow click on resize handle / buttons
             setTimeout(() => {
               if (!finishing.current && document.activeElement !== textareaRef.current) {
-                finish();
+                finish(false);
               }
             }, 120);
           }}
           onKeyDown={(e) => {
             e.stopPropagation();
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              finish(true);
+              return;
+            }
             if (e.key === "Escape") {
               e.preventDefault();
-              finish();
-            }
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              finish();
+              finish(false);
             }
           }}
-          rows={Math.max(2, local.split("\n").length + 1)}
+          rows={lineCount}
           style={{ fontSize: obj.fontSize }}
-          placeholder="Введите текст или формулу…"
+          placeholder={"Текст или формула…\nShift+Enter — новая строка\nEnter — следующий блок"}
+          spellCheck={false}
         />
       ) : (
         <div
           className="text-render"
-          dangerouslySetInnerHTML={{ __html: html }}
+          dangerouslySetInnerHTML={{ __html: renderLines(obj.raw) }}
         />
       )}
 
-      {/* Resize handle (only when selected & not editing) */}
       {selected && !editing && (
         <div
           className="resize-handle"
@@ -155,8 +170,7 @@ export default function TextBlock({
 
             const onMove = (ev: MouseEvent) => {
               const dx = (ev.clientX - startX) / zoom;
-              const newW = Math.max(120, startW + dx);
-              updateObject(obj.id, { width: newW });
+              updateObject(obj.id, { width: Math.max(120, startW + dx) });
             };
             const onUp = () => {
               window.removeEventListener("mousemove", onMove);
